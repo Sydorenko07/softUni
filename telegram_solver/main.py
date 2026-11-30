@@ -91,7 +91,7 @@ async def console_input(app_data: dict):
 
 
 async def run(config: Config, output_dir: Path):
-    solver = GeminiSolver(config.gemini_api_key, config.gemini_model)
+    solver = GeminiSolver(config.gemini_api_key, config.gemini_model, config.gemini_fallback_model)
     app_data = {"config": config, "output_dir": output_dir, "queue": asyncio.Queue(), "state": {"on": True, "watching": False}}
     app = None
     if config.telegram_token:

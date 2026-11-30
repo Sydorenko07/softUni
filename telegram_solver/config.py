@@ -28,6 +28,7 @@ class Config:
     screenshot_enabled: bool
     write_mode: str
     gemini_model: str
+    gemini_fallback_model: str
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -45,6 +46,7 @@ class Config:
             screenshot_enabled=os.getenv("SCREENSHOT_WATCH", "false").lower() in {"1", "true", "yes", "on"},
             write_mode=mode,
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip(),
+            gemini_fallback_model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.6-flash").strip(),
         )
 
 
