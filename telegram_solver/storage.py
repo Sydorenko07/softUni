@@ -17,9 +17,10 @@ def prepare_directory(raw: str | Path) -> Path:
 
 
 def choose_output_directory() -> Path:
-    fallback = Path.cwd()
+    # Keep the answer file beside the repository when launched from its app subfolder.
+    fallback = Path(__file__).resolve().parent.parent
     while True:
-        raw = input(f"Папка для {OUTPUT_NAME} [Enter = {fallback}]: ").strip()
+        raw = input(f"Папка вашого навчального проєкту для {OUTPUT_NAME} [Enter = {fallback}]: ").strip().strip('"')
         try:
             chosen = prepare_directory(raw or fallback)
             print(f"Результат записуватиметься в: {chosen / OUTPUT_NAME}")
