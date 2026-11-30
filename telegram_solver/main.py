@@ -10,13 +10,18 @@ from screenshots import watch_screenshots
 from storage import choose_output_directory, write_solution
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+# HTTPX logs complete Telegram API URLs at INFO level; those URLs contain the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger("solver")
 
 
 async def process_queue(app_data: dict, solver: GeminiSolver):
     queue = app_data["queue"]
     while True:
-        data, mime, source = await queue.get()
+        item = await queue.get()
+        data, mime, source = item[:3]
+        notify_chat_id = item[3] if len(item) > 3 else None
         try:
             if not app_data["state"]["on"]:
                 log.info("Зображення пропущено: режим OFF (%s)", source)
@@ -28,8 +33,18 @@ async def process_queue(app_data: dict, solver: GeminiSolver):
                 result = await asyncio.to_thread(solver.solve, data, mime)
             path = write_solution(app_data["output_dir"], source, result, app_data["config"].write_mode)
             log.info("Результат записано: %s", path)
+            if notify_chat_id and app_data.get("bot"):
+                await app_data["bot"].send_message(chat_id=notify_chat_id, text=f"Розбір готовий і записаний у файл:\n{path}")
         except Exception as exc:
             log.exception("Не вдалося обробити зображення (%s): %s", source, exc)
+            if notify_chat_id and app_data.get("bot"):
+                try:
+                    await app_data["bot"].send_message(
+                        chat_id=notify_chat_id,
+                        text=f"Не вдалося обробити завдання після повторних спроб Gemini. Помилка: {exc}\nНадішліть це фото ще раз трохи пізніше.",
+                    )
+                except Exception:
+                    log.exception("Не вдалося повідомити Telegram-користувача про помилку")
         finally:
             queue.task_done()
 
@@ -83,6 +98,8 @@ async def run(config: Config, output_dir: Path):
         from telegram_bot import build_application
         app = build_application(config.telegram_token)
         app.bot_data.update(app_data)
+        app_data = app.bot_data
+        app_data["bot"] = app.bot
         await app.initialize()
         await app.start()
         await app.updater.start_polling(drop_pending_updates=True)
@@ -100,8 +117,6 @@ async def run(config: Config, output_dir: Path):
             await app.updater.stop()
             await app.stop()
             await app.shutdown()
-            await app.updater.stop()
-            await app.stop()
 
 
 def main():

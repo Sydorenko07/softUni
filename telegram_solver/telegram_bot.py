@@ -85,7 +85,7 @@ async def image(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         return
     data = bytes(await tg_file.download_as_bytearray())
-    await app["queue"].put((data, mime, "Telegram"))
+    await app["queue"].put((data, mime, "Telegram", update.effective_chat.id))
     await update.effective_message.reply_text("Зображення додано в чергу на розбір.")
 
 
