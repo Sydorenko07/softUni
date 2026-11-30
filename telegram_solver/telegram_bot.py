@@ -41,7 +41,7 @@ async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     app = context.application.bot_data
     await update.effective_message.reply_text(
-        f"Стан: {'ON' if app['state']['on'] else 'OFF'}\nПапка результату: {app['output_dir']}\n"
+        f"Стан: {'ON' if app['state']['on'] else 'OFF'}\nAI-провайдер: {app['config'].ai_provider}\nПапка результату: {app['output_dir']}\n"
         f"Скриншоти: {'стеження увімкнено' if app['state']['watching'] else 'вимкнено'}"
     )
 

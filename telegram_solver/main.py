@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from config import Config
-from gemini_client import GeminiSolver
+from ai_providers import create_solver
 from screenshots import watch_screenshots
 from storage import choose_output_directory, write_solution
 
@@ -41,7 +41,7 @@ async def process_queue(app_data: dict, solver: GeminiSolver):
                 try:
                     await app_data["bot"].send_message(
                         chat_id=notify_chat_id,
-                        text=f"Не вдалося обробити завдання після повторних спроб Gemini. Помилка: {exc}\nНадішліть це фото ще раз трохи пізніше.",
+                        text=f"Не вдалося обробити завдання через AI-провайдера. Помилка: {exc}\nНадішліть це фото ще раз трохи пізніше.",
                     )
                 except Exception:
                     log.exception("Не вдалося повідомити Telegram-користувача про помилку")
@@ -91,7 +91,7 @@ async def console_input(app_data: dict):
 
 
 async def run(config: Config, output_dir: Path):
-    solver = GeminiSolver(config.gemini_api_key, config.gemini_model, config.gemini_fallback_model)
+    solver = create_solver(config)
     app_data = {"config": config, "output_dir": output_dir, "queue": asyncio.Queue(), "state": {"on": True, "watching": False}}
     app = None
     if config.telegram_token:
@@ -103,9 +103,9 @@ async def run(config: Config, output_dir: Path):
         await app.initialize()
         await app.start()
         await app.updater.start_polling(drop_pending_updates=True)
-        log.info("Telegram-бот запущено; стан ON; папка результату: %s", output_dir)
+        log.info("Telegram-бот запущено; AI: %s; стан ON; папка результату: %s", config.ai_provider, output_dir)
     else:
-        log.info("Запущено без Telegram; доступний консольний режим, папка результату: %s", output_dir)
+        log.info("Запущено без Telegram; AI: %s; доступний консольний режим, папка результату: %s", config.ai_provider, output_dir)
     tasks = [asyncio.create_task(process_queue(app_data, solver)),
              asyncio.create_task(watch_screenshots(config.screenshot_dir, config.screenshot_enabled, app_data["queue"], set(), app_data["state"]))]
     try:
@@ -121,9 +121,15 @@ async def run(config: Config, output_dir: Path):
 
 def main():
     config = Config.from_env()
-    if not config.gemini_api_key:
-        print("Потрібен GEMINI_API_KEY у змінних середовища або файлі .env.")
-        print("TELEGRAM_BOT_TOKEN необовʼязковий: без нього програма працює з консолі й папки скриншотів.")
+    required_key_name = {
+        "gemini": "GEMINI_API_KEY",
+        "openai": "OPENAI_API_KEY",
+        "deepseek": "DEEPSEEK_API_KEY",
+    }[config.ai_provider]
+    if not config.active_api_key():
+        print(f"Для AI_PROVIDER={config.ai_provider} заповніть {required_key_name} у файлі .env.")
+        print("Ключ потрібен лише для вибраного AI-провайдера; ключі інших сервісів можна не вводити.")
+        print("TELEGRAM_BOT_TOKEN необовʼязковий: без нього доступний режим консолі й скриншотів.")
         print("Скопіюйте .env.example у .env і заповніть потрібні ключі. Не надсилайте .env до Git.")
         return
     output_dir = choose_output_directory()

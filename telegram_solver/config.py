@@ -21,7 +21,10 @@ def load_dotenv(path: Path = Path(".env")) -> None:
 @dataclass(frozen=True)
 class Config:
     telegram_token: str
+    ai_provider: str
     gemini_api_key: str
+    openai_api_key: str
+    deepseek_api_key: str
     allowed_user_ids: frozenset[int]
     allowed_chat_ids: frozenset[int]
     screenshot_dir: Path | None
@@ -29,6 +32,8 @@ class Config:
     write_mode: str
     gemini_model: str
     gemini_fallback_model: str
+    openai_model: str
+    deepseek_model: str
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -37,9 +42,15 @@ class Config:
         mode = os.getenv("WRITE_MODE", "append").strip().lower()
         if mode not in {"append", "overwrite"}:
             mode = "append"
+        provider = os.getenv("AI_PROVIDER", "gemini").strip().lower()
+        if provider not in {"gemini", "openai", "deepseek"}:
+            raise ValueError("AI_PROVIDER має бути gemini, openai або deepseek.")
         return cls(
             telegram_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
+            ai_provider=provider,
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+            deepseek_api_key=os.getenv("DEEPSEEK_API_KEY", "").strip(),
             allowed_user_ids=_ids("ALLOWED_USER_IDS"),
             allowed_chat_ids=_ids("ALLOWED_CHAT_IDS"),
             screenshot_dir=Path(screenshot).expanduser() if screenshot else None,
@@ -47,7 +58,16 @@ class Config:
             write_mode=mode,
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip(),
             gemini_fallback_model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.6-flash").strip(),
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-6.1-terra").strip(),
+            deepseek_model=os.getenv("DEEPSEEK_MODEL", "deepseek-flash").strip(),
         )
+
+    def active_api_key(self) -> str:
+        return {
+            "gemini": self.gemini_api_key,
+            "openai": self.openai_api_key,
+            "deepseek": self.deepseek_api_key,
+        }[self.ai_provider]
 
 
 def _ids(name: str) -> frozenset[int]:
