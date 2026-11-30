@@ -3,6 +3,7 @@ import asyncio
 import logging
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from config import Config
 from ai_providers import create_solver
@@ -16,7 +17,7 @@ logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger("solver")
 
 
-async def process_queue(app_data: dict, solver: GeminiSolver):
+async def process_queue(app_data: dict, solver: Any):
     queue = app_data["queue"]
     while True:
         item = await queue.get()
